@@ -112,13 +112,12 @@
   </div>
 
   <div class="card">
-    <h2>💾 Save &amp; load progress</h2>
-    <p class="meta" style="margin:0 0 10px">Use the same code on every computer. <b>Save</b> adds this computer's progress to your code;
-      <b>Load</b> brings it here. Nothing is ever erased: for each word, the one with more practice wins.</p>
+    <h2>💾 Sync progress</h2>
+    <p class="meta" style="margin:0 0 10px">Type your code once on each computer and press <b>Sync</b>. After that it syncs by itself,
+      so every computer has the most progress. Nothing is ever erased: for each word, the one with more practice wins.</p>
     <div class="row">
       <input type="text" id="syncCode" inputmode="numeric" autocomplete="off" placeholder="Your code" style="width:140px">
-      <button class="primary" id="syncSave">Save</button>
-      <button id="syncLoad">Load</button>
+      <button class="primary" id="syncNow">Sync</button>
     </div>
     <p class="meta" id="syncMsg" style="margin:8px 0 0"></p>
   </div>
@@ -488,7 +487,7 @@ function record(ok) {
   const s = store.stats[k] ||= { right: 0, wrong: 0, streak: 0 };
   const wasMastered = s.streak >= MASTER;
   if (ok) { s.right++; s.streak++; } else { s.wrong++; s.streak = 0; }
-  s.last = ok; save();
+  s.last = ok; save(); autoSave();
   if (ok && !wasMastered && s.streak >= MASTER) S.mastered.push(cur());
   return s;
 }
@@ -645,50 +644,57 @@ async function fetchRemote(code) {
   const rows = await saveApi("GET", `saves?code=eq.${encodeURIComponent(code)}&select=data`);
   return rows[0]?.data || null;
 }
-async function saveOnline(code) {
+// Two-way sync: bring the online progress here, combine, and upload the combined result.
+async function syncOnline(code) {
   const remote = await fetchRemote(code);
+  const updated = remote ? mergeInto(store, remote) : 0;
+  save();
   const data = { stats: { ...(remote?.stats || {}) }, custom: [...(remote?.custom || [])] };
-  mergeInto(data, store);
-  await saveApi("POST", "saves", { code, data, updated_at: new Date().toISOString() });
-}
-async function loadOnline(code) {
-  const remote = await fetchRemote(code);
-  if (!remote) return null;
-  const n = mergeInto(store, remote); save();
-  return n;
+  const added = mergeInto(data, store);
+  if (!remote || added) await saveApi("POST", "saves", { code, data, updated_at: new Date().toISOString() });
+  return updated;
 }
 
 const syncMsg = t => { $("syncMsg").textContent = t; };
-const syncCode = () => $("syncCode").value.trim();
 const time = () => new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 $("syncCode").value = store.settings.syncCode || "";
-if (!SAVE_URL) { $("syncSave").disabled = $("syncLoad").disabled = true; syncMsg("Online saves aren't set up yet."); }
-async function runSync(kind) {
-  const code = syncCode();
+if (!SAVE_URL) { $("syncNow").disabled = true; syncMsg("Online sync isn't set up yet."); }
+else if (store.settings.syncCode) syncMsg("Syncing…");
+
+let syncing = null, syncAgain = false;
+async function runSync(quiet) {
+  const code = store.settings.syncCode;
+  if (!SAVE_URL || !code) return;
+  if (syncing) { syncAgain = true; return syncing; }   // one at a time; queue one more
+  syncing = (async () => {
+    try {
+      const n = await syncOnline(code);
+      syncMsg(`Synced ✓ at ${time()} with code ${code}. It keeps syncing by itself.`);
+      if (n && !$("home").hidden) renderHome();
+    } catch (err) {
+      console.error(err);
+      syncMsg("Couldn't reach the sync server. Your progress is still saved on this computer; it will sync next time.");
+    } finally {
+      syncing = null;
+      if (syncAgain) { syncAgain = false; runSync(true); }
+    }
+  })();
+  return syncing;
+}
+$("syncNow").onclick = async () => {
+  const code = $("syncCode").value.trim();
   if (!code) return syncMsg("Type your code first.");
   store.settings.syncCode = code; save();
-  $("syncSave").disabled = $("syncLoad").disabled = true;
-  syncMsg(kind === "save" ? "Saving…" : "Loading…");
-  try {
-    if (kind === "save") { await saveOnline(code); syncMsg(`Saved ✓ at ${time()}. Progress also saves by itself after each round.`); }
-    else {
-      const n = await loadOnline(code);
-      syncMsg(n === null ? "Nothing is saved under that code yet. Press Save on the computer that has the progress."
-        : `Loaded ✓ — ${n} word${n === 1 ? "" : "s"} updated.`);
-      renderHome();
-    }
-  } catch (err) {
-    console.error(err);
-    syncMsg("Couldn't reach the save server. Check the internet connection and try again.");
-  }
-  $("syncSave").disabled = $("syncLoad").disabled = false;
-}
-$("syncSave").onclick = () => runSync("save");
-$("syncLoad").onclick = () => runSync("load");
-// After each round, quietly save under the code this computer last used.
-function autoSave() {
-  if (SAVE_URL && store.settings.syncCode) saveOnline(store.settings.syncCode).catch(err => console.error(err));
-}
+  $("syncNow").disabled = true; syncMsg("Syncing…");
+  await runSync();
+  $("syncNow").disabled = false;
+  renderHome();
+};
+// Save a few seconds after each answer, and sync when the page opens or you come back to it.
+let syncTimer = null;
+function autoSave() { clearTimeout(syncTimer); syncTimer = setTimeout(() => runSync(true), 3000); }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") runSync(true); });
+runSync(true);
 
 renderHome();
 </script>
