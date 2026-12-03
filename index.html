@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spelling Bee Practice</title>
+<style>
+  :root {
+    --bg: #fdf8ec; --card: #fff; --ink: #1f2330; --muted: #6b6f7b; --line: #ece4cf;
+    --honey: #f2b01e; --good: #2e9d5b; --bad: #d64545; --learn: #f2b01e; --new: #ddd6c4;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 18px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 18px 60px; }
+  h1 { font-size: 30px; margin: 8px 0 4px; }
+  h2 { font-size: 21px; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  [hidden] { display: none !important; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-bottom: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .grow { flex: 1; min-width: 0; }
+  .meta { color: var(--muted); font-size: 15px; }
+  button { font: inherit; border: 0; border-radius: 12px; padding: 10px 16px; cursor: pointer; background: #f1ece0; color: var(--ink); }
+  button:hover { filter: brightness(0.96); }
+  button.primary { background: var(--honey); font-weight: 600; }
+  button.big { font-size: 20px; padding: 14px 22px; }
+  button.link { background: none; padding: 6px 8px; color: var(--muted); text-decoration: underline; }
+  button:disabled { opacity: .4; cursor: default; }
+  label.opt { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+  select, input[type=text], textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  textarea { width: 100%; min-height: 120px; }
+  details summary { cursor: pointer; font-weight: 600; }
+
+  /* mastery bars */
+  .mbar { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: var(--new); margin: 10px 0 6px; }
+  .mbar > div { height: 100%; transition: width .4s; }
+  .mbar .m { background: var(--good); } .mbar .l { background: var(--learn); } .mbar .x { background: var(--bad); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; color: var(--muted); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+  .dot.m { background: var(--good); } .dot.l { background: var(--learn); } .dot.x { background: var(--bad); } .dot.n { background: var(--new); }
+  .big-num { font-size: 40px; font-weight: 800; line-height: 1.1; }
+
+  /* practice */
+  .topbar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .bar { flex: 1; height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .bar > div { height: 100%; width: 0; background: var(--honey); transition: width .3s; }
+  .hear { display: flex; gap: 10px; justify-content: center; margin: 4px 0 14px; flex-wrap: wrap; }
+  .helpers { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 16px; }
+  #defBox { background: #fff8e3; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 17px; }
+  #answer { display: block; width: 100%; font-size: 34px; text-align: center; padding: 14px;
+    border: 2px solid var(--line); border-radius: 14px; letter-spacing: 1px; }
+  #answer:focus { outline: none; border-color: var(--honey); }
+  #answer.right { border-color: var(--good); }
+  #answer.wrong { border-color: var(--bad); }
+  .actions { display: flex; justify-content: center; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+  #feedback { min-height: 100px; text-align: center; margin-top: 16px; }
+  .ok { color: var(--good); font-size: 24px; font-weight: 700; }
+  .no { color: var(--bad); font-size: 22px; font-weight: 700; }
+  .stars { font-size: 18px; margin: 4px 0; }
+  .sentence { color: var(--muted); font-style: italic; margin-top: 8px; }
+  .tiles { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; margin: 10px 0; }
+  .tiles span { min-width: 32px; padding: 6px 4px; border-radius: 8px; background: #fff3cf;
+    border: 1px solid #f0d78c; font-size: 26px; font-weight: 700; text-align: center; }
+  .tiles span.x { background: #fde3e3; border-color: #f1b3b3; color: var(--bad); }
+  .typed { color: var(--muted); }
+  .shake { animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+  /* study / summary */
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tabs button { padding: 6px 12px; font-size: 15px; }
+  .tabs button.on { background: var(--ink); color: #fff; }
+  .wlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+  .wlist button { text-align: left; background: #fff; border: 1px solid var(--line); font-size: 17px; padding: 10px 12px; }
+  .wlist small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .score { font-size: 48px; font-weight: 800; margin: 4px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- HOME -->
+<section id="home">
+  <h1>🐝 Spelling Bee Practice</h1>
+  <p class="sub">Listen to the word, then type how it's spelled. Spell a word right <b>3 times in a row</b> (in different rounds) to master it.</p>
+
+  <div class="card">
+    <div class="row">
+      <div class="grow">
+        <div class="meta">Words mastered</div>
+        <div class="big-num" id="overallNum"></div>
+      </div>
+      <div style="text-align:right" class="meta" id="overallPct"></div>
+    </div>
+    <div class="mbar" id="overallBar"></div>
+    <div class="legend">
+      <span><i class="dot m"></i>Mastered</span><span><i class="dot l"></i>Learning</span>
+      <span><i class="dot x"></i>Missed last time</span><span><i class="dot n"></i>Not tried yet</span>
+    </div>
+  </div>
+
+  <div id="lists"></div>
+
+  <div class="card">
+    <h2>Practice options</h2>
+    <label class="opt">Words per round
+      <select id="optSize"><option>10</option><option selected>20</option><option>30</option><option>50</option></select></label>
+    <label class="opt"><input type="checkbox" id="optShuffle" checked> Mix up the order</label>
+    <label class="opt"><input type="checkbox" id="optRetype" checked> After a mistake, see the word for 5 seconds, then type it from memory</label>
+    <p class="meta" style="margin:8px 0 0">Each round starts with missed words, then words you're learning, then new words.</p>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Voice settings</summary>
+      <div style="margin-top:12px">
+        <label class="opt">Voice <select id="voice" class="grow"></select></label>
+        <label class="opt">Speed <input type="range" id="rate" min="0.6" max="1.3" step="0.05" class="grow"> <span id="rateVal" class="meta"></span></label>
+        <button id="testVoice">🔊 Test voice</button>
+        <p class="meta" style="margin:12px 0 0">The built-in voice is recorded for every word, definition and sentence. Words in lists you add yourself use your computer's voice.</p>
+      </div>
+    </details>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Add your own word list</summary>
+      <div style="margin-top:12px">
+        <p class="meta">One word per line (or separated by commas).</p>
+        <input type="text" id="newName" placeholder="List name" style="width:100%;margin-bottom:8px">
+        <textarea id="newWords" placeholder="necessary&#10;rhythm&#10;conscience"></textarea>
+        <button class="primary" id="addList" style="margin-top:8px">Save list</button>
+      </div>
+    </details>
+  </div>
+
+</section>
+
+<!-- PRACTICE -->
+<section id="practice" hidden>
+  <div class="topbar">
+    <button class="link" id="quit">✕ Stop</button>
+    <div class="bar"><div id="barFill"></div></div>
+    <span class="meta" id="count"></span>
+  </div>
+  <div class="card" style="padding:24px 20px">
+    <div class="hear">
+      <button class="primary big" id="hear">🔊 Hear word</button>
+      <button class="big" id="hearSlow">🐢 Slowly</button>
+    </div>
+    <div class="helpers">
+      <button id="btnDef">📖 Definition</button>
+      <button id="btnSent">💬 Use it in a sentence</button>
+    </div>
+    <div id="homNote" class="meta" style="text-align:center;margin:-6px 0 12px" hidden>🔊 This word sounds like another word, so you'll hear it in a sentence.</div>
+    <div id="defBox" hidden></div>
+    <input id="answer" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Type the word">
+    <div class="actions">
+      <button class="primary big" id="check">Check</button>
+      <button class="primary big" id="next" hidden>Next →</button>
+    </div>
+    <div id="feedback"></div>
+  </div>
+  <p class="meta" style="text-align:center">Press <b>Enter</b> to check · <b>Space</b> in an empty box to hear again</p>
+</section>
+
+<!-- STUDY -->
+<section id="study" hidden>
+  <div class="topbar">
+    <button class="link" id="studyBack">← Back</button>
+    <h2 class="grow" id="studyTitle" style="margin:0"></h2>
+  </div>
+  <div class="tabs" id="studyTabs"></div>
+  <p class="meta">Tap a word to hear it.</p>
+  <div class="wlist" id="studyWords"></div>
+  <div class="actions"><button class="primary big" id="studyPractice">Practice this list</button></div>
+</section>
+
+<!-- DONE -->
+<section id="done" hidden>
+  <div class="card" style="text-align:center">
+    <h2>Round done!</h2>
+    <div class="score" id="finalScore"></div>
+    <p class="meta" id="finalNote" style="margin:0"></p>
+  </div>
+  <div class="card" id="newMasteredCard">
+    <h2>🏅 Newly mastered</h2>
+    <div class="wlist" id="newMastered"></div>
+  </div>
+  <div class="card" id="missedCard">
+    <h2>Words to practice</h2>
+    <div class="wlist" id="missedWords"></div>
+  </div>
+  <div class="actions">
+    <button class="primary big" id="nextRound">Next round</button>
+    <button class="big" id="againMissed">Redo missed words</button>
+    <button class="big" id="home2">Home</button>
+  </div>
+</section>
+
+</main>
+<script src="words.js"></script>
+<script>
+const MASTER = 3; // correct in a row (in different rounds) to master a word
+
+// ===== Saved data =====
+const KEY = "spellbee.v2";
+const store = JSON.parse(localStorage.getItem(KEY) || "{}");
+store.stats ||= {};            // word -> { right, wrong, streak, last }
+store.settings ||= { voiceURI: "builtin", size: "20" };
+store.settings.speed ||= 1;
+store.custom ||= [];
+const save = () => localStorage.setItem(KEY, JSON.stringify(store));
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase()
+  .replace(/[‘’]/g, "'").replace(/\s+/g, " ");
+// Same as norm but keeps capital letters: answers must be capitalized exactly like the word (February, Fahrenheit).
+const exact = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ");
+
+// Entries are "word" or [word, definition, sentence]
+const W = e => Array.isArray(e) ? e[0] : e;
+const INFO = new Map();   // word -> { d, s } from whichever list has them
+for (const l of WORD_LISTS) for (const e of l.words) if (Array.isArray(e)) {
+  const k = e[0].toLowerCase(), i = INFO.get(k) || { d: "", s: "" };
+  i.d ||= e[1]; i.s ||= e[2]; INFO.set(k, i);
+}
+const DEF = e => (Array.isArray(e) && e[1]) || INFO.get(W(e).toLowerCase())?.d || "";
+const SENT = e => (Array.isArray(e) && e[2]) || INFO.get(W(e).toLowerCase())?.s || "";
+const SOUNDS = typeof SOUNDS_LIKE === "object" ? SOUNDS_LIKE : {};
+const soundsLike = e => SOUNDS[W(e).toLowerCase()] || "";
+
+const allLists = () => [...WORD_LISTS, ...store.custom];
+const statOf = e => store.stats[norm(W(e))];
+function status(e) {
+  const s = statOf(e);
+  if (!s) return "n";
+  if (s.streak >= MASTER) return "m";
+  if (s.last === false) return "x";
+  return "l";
+}
+const STATUS_NAME = { m: "Mastered", l: "Learning", x: "Missed", n: "Not tried" };
+
+function uniqueEntries(lists) {
+  const seen = new Map();
+  for (const l of lists) for (const e of l.words) {
+    const k = norm(W(e));
+    if (!seen.has(k) || (!Array.isArray(seen.get(k)) && Array.isArray(e))) seen.set(k, e);
+  }
+  return [...seen.values()];
+}
+const missedEntries = () => uniqueEntries(allLists()).filter(e => status(e) === "x");
+
+function counts(entries) {
+  const c = { m: 0, l: 0, x: 0, n: 0 };
+  for (const e of entries) c[status(e)]++;
+  return c;
+}
+function barHTML(c, total) {
+  const pct = k => total ? (c[k] / total * 100) + "%" : "0";
+  return `<div class="m" style="width:${pct("m")}"></div><div class="l" style="width:${pct("l")}"></div><div class="x" style="width:${pct("x")}"></div>`;
+}
+
+function show(id) {
+  for (const s of ["home", "practice", "study", "done"]) $(s).hidden = s !== id;
+  window.scrollTo(0, 0);
+  if (id === "home") renderHome();
+}
+
+// ===== Speech =====
+let voices = [];
+// Novelty / low-quality voices that ship with macOS — never use these.
+const BAD_VOICES = /\b(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Junior|Ralph|Fred|Kathy|Grandma|Grandpa|Eddy|Flo|Reed|Rocko|Sandy|Shelley)\b/i;
+function voiceScore(v) {
+  let s = 0;
+  if (/premium/i.test(v.name)) s += 100;
+  else if (/enhanced/i.test(v.name)) s += 80;
+  if (/natural|neural/i.test(v.name)) s += 90;        // Edge's Microsoft "Natural" voices
+  if (/^Google/i.test(v.name)) s += 50;               // Chrome's Google voices
+  if (/^(Samantha|Ava|Zoe|Allison|Evan|Nathan|Joelle|Noelle|Susan|Tom)\b/i.test(v.name)) s += 20;
+  if (v.lang.replace("_", "-") === "en-US") s += 10;
+  return s;
+}
+function loadVoices() {
+  voices = speechSynthesis.getVoices()
+    .filter(v => v.lang.toLowerCase().startsWith("en") && !BAD_VOICES.test(v.name))
+    .sort((a, b) => voiceScore(b) - voiceScore(a));
+  const sel = $("voice");
+  sel.innerHTML = `<option value="builtin">✨ Built-in voice (recommended)</option>` +
+    voices.map(v => `<option value="${esc(v.voiceURI)}">${esc(v.name)} (${v.lang})</option>`).join("");
+  if (!store.settings.voicePicked || (store.settings.voiceURI !== "builtin" && !voices.some(v => v.voiceURI === store.settings.voiceURI)))
+    store.settings.voiceURI = "builtin";
+  sel.value = store.settings.voiceURI;
+}
+if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = loadVoices;
+loadVoices();
+
+// Browser voice — used when a system voice is chosen, or for words with no recording (your own lists).
+function speak(text, slow, done) {
+  if (!("speechSynthesis" in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  if (done) u.onend = done;
+  const v = voices.find(v => v.voiceURI === store.settings.voiceURI) || voices[0];
+  if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-US";
+  u.rate = 0.85 * store.settings.speed * (slow ? 0.65 : 1);
+  speechSynthesis.speak(u);
+}
+
+// Built-in recordings: audio/w (word), audio/d (definition), audio/s (sentence). Must match tools/make_audio.py.
+const audioSlug = w => w.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase()
+  .replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+const HAS_AUDIO = new Set(WORD_LISTS.flatMap(l => l.words.map(e => audioSlug(W(e)))));
+const audioEl = new Audio();
+audioEl.preservesPitch = true;
+// Plays clips one after another; items are [kind, word, text]. Starting a new one stops the old one.
+let playToken = 0;
+function stopAudio() {
+  playToken++;
+  audioEl.pause();
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+}
+function playSeq(items, slow) {
+  stopAudio();
+  const token = playToken;
+  const step = i => {
+    if (token !== playToken || i >= items.length) return;
+    const [kind, word, text] = items[i];
+    const next = () => setTimeout(() => step(i + 1), 400);
+    if (store.settings.voiceURI !== "builtin" || !HAS_AUDIO.has(audioSlug(word))) return speak(text, slow, next);
+    audioEl.onended = next;
+    audioEl.onerror = () => speak(text, slow, next);   // recording missing → browser voice
+    audioEl.src = `audio/${kind}/${audioSlug(word)}.m4a`;
+    audioEl.playbackRate = store.settings.speed * (slow ? 0.7 : 1);
+    audioEl.play().catch(() => {});
+  };
+  step(0);
+}
+const play = (kind, word, text, slow) => playSeq([[kind, word, text]], slow);
+const sayWord = (w, slow) => play("w", w, w, slow);
+// The word being practiced: if it sounds like another word, its sentence follows automatically.
+function sayCurrent(slow) {
+  const e = cur(), w = W(e), items = [["w", w, w]];
+  if (soundsLike(e) && SENT(e)) items.push(["s", w, SENT(e)]);
+  playSeq(items, slow);
+}
+
+$("voice").onchange = e => { store.settings.voiceURI = e.target.value; store.settings.voicePicked = true; save(); sayWord(W(WORD_LISTS[0].words[0])); };
+$("rate").value = store.settings.speed;
+$("rateVal").textContent = store.settings.speed + "×";
+$("rate").oninput = e => { store.settings.speed = +e.target.value; $("rateVal").textContent = e.target.value + "×"; save(); };
+$("testVoice").onclick = () => sayWord(W(WORD_LISTS[0].words[0]));
+$("optSize").value = store.settings.size || "20";
+$("optSize").onchange = e => { store.settings.size = e.target.value; save(); };
+
+// ===== Home =====
+function renderHome() {
+  const all = uniqueEntries(allLists());
+  const c = counts(all);
+  $("overallNum").textContent = `${c.m.toLocaleString()} of ${all.length.toLocaleString()}`;
+  $("overallPct").innerHTML = `${all.length ? Math.round(c.m / all.length * 100) : 0}% mastered<br>${c.l + c.x} learning · ${c.n} not tried`;
+  $("overallBar").innerHTML = barHTML(c, all.length);
+
+  const cards = allLists().map((l, i) => {
+    const lc = counts(l.words), n = l.words.length;
+    const custom = i >= WORD_LISTS.length;
+    return `<div class="card">
+      <div class="row">
+        <div class="grow"><h2 style="margin:0">${esc(l.name)}</h2>
+          <div class="meta">${n ? `${lc.m} of ${n} mastered` : "No words yet"}${lc.x ? ` · ${lc.x} missed` : ""}</div></div>
+        <button data-study="${l.id}" ${n ? "" : "disabled"}>📖 Study</button>
+        <button class="primary" data-practice="${l.id}" ${n ? "" : "disabled"}>Practice</button>
+        ${custom ? `<button class="link" data-del="${l.id}">Delete</button>` : ""}
+      </div>
+      <div class="mbar">${barHTML(lc, n)}</div>
+    </div>`;
+  });
+  const mw = missedEntries();
+  cards.push(`<div class="card row">
+    <div class="grow"><h2 style="margin:0">⭐ Missed words</h2>
+      <div class="meta">${mw.length ? `${mw.length} word${mw.length === 1 ? "" : "s"} you missed last time` : "Words you miss will show up here"}</div></div>
+    <button class="primary" data-practice="__missed" ${mw.length ? "" : "disabled"}>Practice</button>
+  </div>`);
+  $("lists").innerHTML = cards.join("");
+}
+$("lists").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.practice) {
+    if (b.dataset.practice === "__missed") startWith("Missed words", missedEntries(), null);
+    else startList(allLists().find(l => l.id === b.dataset.practice));
+  } else if (b.dataset.study) openStudy(allLists().find(l => l.id === b.dataset.study), "all");
+  else if (b.dataset.del && confirm("Delete this list?")) {
+    store.custom = store.custom.filter(l => l.id !== b.dataset.del); save(); renderHome();
+  }
+};
+$("addList").onclick = () => {
+  const words = $("newWords").value.split(/[\n,;]+/).map(w => w.trim()).filter(Boolean);
+  if (!words.length) return alert("Add some words first.");
+  store.custom.push({ id: "c" + Date.now(), name: $("newName").value.trim() || "My list", words });
+  save(); $("newName").value = ""; $("newWords").value = ""; renderHome();
+};
+
+// ===== Study =====
+let studyList = null;
+function openStudy(l, filter) {
+  studyList = l;
+  $("studyTitle").textContent = l.name;
+  const c = counts(l.words);
+  const tabs = [["all", `All ${l.words.length}`], ["x", `Missed ${c.x}`], ["l", `Learning ${c.l}`], ["n", `Not tried ${c.n}`], ["m", `Mastered ${c.m}`]];
+  $("studyTabs").innerHTML = tabs.map(([k, t]) => `<button data-f="${k}" class="${k === filter ? "on" : ""}">${t}</button>`).join("");
+  const shown = l.words.filter(e => filter === "all" || status(e) === filter);
+  $("studyWords").innerHTML = shown.length ? shown.map(e =>
+    `<button data-w="${esc(W(e))}"><i class="dot ${status(e)}"></i>${esc(W(e))}${DEF(e) ? `<small>${esc(DEF(e))}</small>` : ""}</button>`).join("")
+    : `<p class="meta">No words here yet.</p>`;
+  if ($("study").hidden) show("study");
+}
+$("studyTabs").onclick = e => { const b = e.target.closest("button"); if (b) openStudy(studyList, b.dataset.f); };
+$("studyWords").onclick = e => { const b = e.target.closest("button"); if (b) sayWord(b.dataset.w); };
+$("studyBack").onclick = () => show("home");
+$("studyPractice").onclick = () => startList(studyList);
+
+// ===== Choosing words for a round =====
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function pickRound(entries) {
+  const size = +$("optSize").value, mix = $("optShuffle").checked;
+  const groups = { x: [], l: [], n: [], m: [] };
+  for (const e of entries) groups[status(e)].push(e);
+  const order = g => mix ? shuffle(g) : g;
+  let pick = [...order(groups.x), ...order(groups.l), ...order(groups.n)].slice(0, size);
+  let review = false;
+  if (!pick.length) { pick = order(groups.m).slice(0, size); review = true; } // everything mastered: review
+  if (mix) shuffle(pick);
+  return { pick, review };
+}
+
+// ===== Practice =====
+let S = null;
+const answer = $("answer");
+
+function startList(l) {
+  const { pick, review } = pickRound(l.words);
+  startWith(l.name + (review ? " (review)" : ""), pick, l);
+}
+function startWith(name, entries, list) {
+  if (!entries.length) return;
+  S = { name, list, words: entries, i: 0, right: 0, missed: [], mastered: [], phase: "answer" };
+  show("practice");
+  showWord();
+}
+const cur = () => S.words[S.i];
+
+function showWord() {
+  stopReveal();
+  S.phase = "answer";
+  answer.value = ""; answer.className = ""; answer.readOnly = false;
+  answer.placeholder = "Type the word"; $("check").disabled = false;
+  $("feedback").innerHTML = "";
+  $("defBox").hidden = true;
+  $("homNote").hidden = !(soundsLike(cur()) && SENT(cur()));
+  $("btnDef").disabled = !DEF(cur());
+  $("btnSent").disabled = !SENT(cur());
+  $("check").hidden = false; $("next").hidden = true;
+  $("count").textContent = `${S.i + 1} / ${S.words.length}`;
+  $("barFill").style.width = (S.i / S.words.length * 100) + "%";
+  answer.focus();
+  setTimeout(() => sayCurrent(), 250);
+}
+
+function record(ok) {
+  const k = norm(W(cur()));
+  const s = store.stats[k] ||= { right: 0, wrong: 0, streak: 0 };
+  const wasMastered = s.streak >= MASTER;
+  if (ok) { s.right++; s.streak++; } else { s.wrong++; s.streak = 0; }
+  s.last = ok; save();
+  if (ok && !wasMastered && s.streak >= MASTER) S.mastered.push(cur());
+  return s;
+}
+
+function starsHTML(s) {
+  if (s.streak >= MASTER) return `<div class="stars">🏅 <b>Mastered!</b></div>`;
+  const filled = "⭐".repeat(s.streak), empty = "☆".repeat(MASTER - s.streak);
+  const left = MASTER - s.streak;
+  return `<div class="stars">${filled}${empty} <span class="meta">${left} more correct to master</span></div>`;
+}
+
+function tiles(correct, typed) {
+  return `<div class="tiles">${[...correct].map((c, i) =>
+    `<span class="${typed && exact(typed[i] || "") !== exact(c) ? "x" : ""}">${esc(c)}</span>`).join("")}</div>`;
+}
+const sentenceHTML = () => (SENT(cur()) ? `<div class="sentence">“${esc(SENT(cur()))}”</div>` : "") +
+  (soundsLike(cur()) ? `<div class="meta" style="margin-top:6px">Sounds like: <b>${esc(soundsLike(cur()))}</b></div>` : "");
+
+// After a mistake: show the right spelling for a few seconds, then hide it.
+const REVEAL_SECS = 5;
+let revealTimer = null;
+function stopReveal() { clearInterval(revealTimer); revealTimer = null; }
+function reveal(word, typed, after) {
+  stopReveal();
+  S.phase = "reveal";
+  let left = REVEAL_SECS;
+  answer.value = ""; answer.readOnly = true; $("check").disabled = true;
+  $("reveal").innerHTML = `${tiles(word, typed)}<div class="meta" id="revealCount">Look carefully… hides in ${left}</div>`;
+  revealTimer = setInterval(() => {
+    if (--left > 0) { $("revealCount").textContent = `Look carefully… hides in ${left}`; return; }
+    stopReveal();
+    $("reveal").innerHTML = `<div class="tiles">${[...word].map(() => "<span>?</span>").join("")}</div>`;
+    $("check").disabled = false;
+    after();
+  }, 1000);
+}
+function typeFromMemory() {
+  S.phase = "retype";
+  answer.readOnly = false; answer.className = "";
+  answer.placeholder = "Type it from memory";
+  $("reveal").insertAdjacentHTML("beforeend", `<div class="meta">Now type it from memory</div>`);
+  answer.focus();
+}
+
+function check() {
+  if (S.phase === "reveal") return;
+  const typed = answer.value.trim();
+  if (!typed) { sayCurrent(); answer.focus(); return; }
+  const word = W(cur());
+  const ok = exact(typed) === exact(word);
+
+  if (S.phase === "answer") {
+    const s = record(ok);
+    if (ok) {
+      S.right++;
+      answer.className = "right";
+      $("feedback").innerHTML = `<div class="ok">✓ Correct!</div>${starsHTML(s)}${tiles(word)}${sentenceHTML()}`;
+      finishWord();
+    } else {
+      S.missed.push(cur());
+      answer.className = "wrong";
+      $("feedback").innerHTML = `<div class="no">Not quite</div>
+        <div class="typed">You typed: <b>${esc(typed)}</b></div><div id="reveal"></div>`;
+      sayWord(word);
+      reveal(word, typed, $("optRetype").checked ? typeFromMemory : () => {
+        $("reveal").innerHTML = tiles(word) + sentenceHTML(); finishWord();
+      });
+    }
+  } else if (S.phase === "retype") {
+    if (ok) {
+      answer.className = "right";
+      $("feedback").innerHTML = `<div class="ok" style="font-size:20px">✓ That's it! You remembered it.</div>${tiles(word)}${sentenceHTML()}`;
+      finishWord();
+    } else {
+      answer.classList.remove("shake"); void answer.offsetWidth; answer.classList.add("shake");
+      $("feedback").innerHTML = `<div class="no">Not yet — look again</div>
+        <div class="typed">You typed: <b>${esc(typed)}</b></div><div id="reveal"></div>`;
+      reveal(word, typed, typeFromMemory);
+    }
+  }
+}
+
+function finishWord() {
+  S.phase = "done";
+  answer.readOnly = true;
+  $("check").hidden = true; $("next").hidden = false;
+  $("next").focus();
+}
+function next() { S.i++; S.i < S.words.length ? showWord() : finish(); }
+
+function wordButtons(entries) {
+  return entries.map(e => `<button data-w="${esc(W(e))}"><i class="dot ${status(e)}"></i>${esc(W(e))}</button>`).join("");
+}
+function finish() {
+  $("barFill").style.width = "100%";
+  const n = S.i >= S.words.length ? S.words.length : S.i + (S.phase === "answer" ? 0 : 1);
+  const missed = [...new Map(S.missed.map(e => [norm(W(e)), e])).values()];
+  $("finalScore").textContent = `${S.right} / ${n}`;
+  $("finalNote").textContent = n && S.right === n ? "Perfect round! 🎉" : `${missed.length} word${missed.length === 1 ? "" : "s"} to practice again.`;
+  $("newMasteredCard").hidden = !S.mastered.length;
+  $("newMastered").innerHTML = wordButtons(S.mastered);
+  $("missedCard").hidden = !missed.length;
+  $("missedWords").innerHTML = wordButtons(missed);
+  $("againMissed").hidden = !missed.length;
+  $("nextRound").hidden = !S.list;
+  S.lastMissed = missed;
+  show("done");
+}
+
+$("hear").onclick = () => { sayCurrent(); answer.focus(); };
+$("hearSlow").onclick = () => { sayCurrent(true); answer.focus(); };
+$("btnDef").onclick = () => {
+  $("defBox").textContent = "Definition: " + DEF(cur()); $("defBox").hidden = false;
+  play("d", W(cur()), DEF(cur())); answer.focus();
+};
+$("btnSent").onclick = () => { play("s", W(cur()), SENT(cur())); answer.focus(); };
+$("check").onclick = check;
+$("next").onclick = next;
+$("quit").onclick = () => { stopReveal(); stopAudio(); (S.i > 0 || S.phase !== "answer") ? finish() : show("home"); };
+answer.addEventListener("keydown", e => {
+  if (e.key === "Enter") { e.preventDefault(); if (S.phase === "done") next(); else if (S.phase !== "reveal") check(); }
+  else if (e.key === " " && !answer.value) { e.preventDefault(); sayCurrent(); }
+});
+for (const id of ["missedWords", "newMastered"])
+  $(id).onclick = e => { const b = e.target.closest("button"); if (b) sayWord(b.dataset.w); };
+$("againMissed").onclick = () => startWith("Missed words", S.lastMissed, null);
+$("nextRound").onclick = () => startList(S.list);
+$("home2").onclick = () => show("home");
+
+renderHome();
+</script>
+</body>
+</html>
