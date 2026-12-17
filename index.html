@@ -225,8 +225,8 @@ const KEY = "spellbee.v2";
 const store = JSON.parse(localStorage.getItem(KEY) || "{}");
 store.stats ||= {};            // word -> { right, wrong, streak, last }
 store.settings ||= { voiceURI: "builtin", size: "20" };
-// Default speed 1.2×. Applied once to every computer; after that the Speed slider decides.
-if (!store.settings.speed12) { store.settings.speed = 1.2; store.settings.speed12 = true; }
+// Default speed 1.1×. Applied once to every computer; after that the Speed slider decides.
+if (!store.settings.speed11) { store.settings.speed = 1.1; store.settings.speed11 = true; delete store.settings.speed12; }
 store.custom ||= [];
 const save = () => localStorage.setItem(KEY, JSON.stringify(store));
 
